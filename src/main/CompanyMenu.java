@@ -77,8 +77,9 @@ public class CompanyMenu {
                 System.out.println(" 4. View my jobs              10. Select / Reject candidate");
                 System.out.println(" 5. Post internship           11. Update PPO status of interns");
                 System.out.println(" 6. View my internships");
+                System.out.println("12. Rank eligible candidates by weighted skill match");
                 System.out.println(" 0. Logout");
-                int choice = Util.readIntInRange("Choose: ", 0, 11);
+                int choice = Util.readIntInRange("Choose: ", 0, 12);
 
                 switch (choice) {
                     case 1:  postJob(); break;
@@ -92,6 +93,7 @@ public class CompanyMenu {
                     case 9:  changeStatus("Shortlisted"); break;
                     case 10: selectOrReject(); break;
                     case 11: updatePpo(); break;
+                    case 12: rankCandidates(); break;
                     case 0:  logout = true; break;
                 }
                 if (!logout) {
@@ -101,6 +103,8 @@ public class CompanyMenu {
                 System.out.println("Invalid input: " + e.getMessage());
             } catch (SQLException e) {
                 System.out.println("Database error: " + e.getMessage());
+            } catch (java.io.IOException e) {
+                System.out.println("Could not save candidate ranking: " + e.getMessage());
             }
         }
     }
@@ -236,5 +240,22 @@ public class CompanyMenu {
         int choice = Util.readIntInRange("1 = PPO Offered, 2 = No PPO: ", 1, 2);
         applicationService.updatePpo(companyId(), id, choice == 1 ? "PPO Offered" : "No PPO");
         System.out.println("PPO status updated. Student notified.");
+    }
+
+    private void rankCandidates() throws SQLException, java.io.IOException {
+        List<Job> jobs = jobService.getJobsOfCompany(companyId());
+        if (jobs.isEmpty()) {
+            System.out.println("Post a job before ranking candidates.");
+            return;
+        }
+        for (Job job : jobs) {
+            job.display();
+        }
+        int jobId = Util.readInt("Job ID to rank candidates for: ");
+        Job job = jobService.getJob(jobId);
+        if (job == null || job.getCompanyId() != companyId()) {
+            throw new InvalidInputException("Job not found in your company.");
+        }
+        new service.SkillMatchService().rankEligible(job);
     }
 }

@@ -7,6 +7,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
 import model.Internship;
 import model.Job;
 
@@ -185,13 +188,16 @@ public class OpportunityDAO {
         }
     }
 
-    public java.util.Map<String, Integer> skillWeights() throws SQLException {
-        java.util.Map<String, Integer> weights = new java.util.HashMap<>();
-        try (java.sql.Connection con = database.DBConnection.getConnection();
-             java.sql.PreparedStatement ps = con.prepareStatement("SELECT skill, weight FROM skill_weight");
-             java.sql.ResultSet rs = ps.executeQuery()) {
+    public Map<String, Integer> skillWeights() throws SQLException {
+        Map<String, Integer> weights = new HashMap<>();
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT skill, weight FROM skill_weight");
+             ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                weights.put(rs.getString("skill").toLowerCase(), rs.getInt("weight"));
+                String skill = rs.getString("skill");
+                if (skill != null && !skill.trim().isEmpty()) {
+                    weights.put(skill.trim().toLowerCase(Locale.ROOT), rs.getInt("weight"));
+                }
             }
         }
         return weights;

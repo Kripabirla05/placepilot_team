@@ -1,3 +1,6 @@
 /out/
 /sources.txt
 /lib/*.jar
+.env
+/reports/
+.vscode/launch.json

@@ -2,190 +2,132 @@ package main;
 
 import analytics.PlacementAnalytics;
 import concurrency.ReportGeneratorThread;
-import database.DBConnection;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import concurrency.ThreadStateDemo;
+import dao.UserDAO;
+import exception.InvalidInputException;
+import exception.AppException;
+import java.io.IOException;
 import java.sql.SQLException;
-import java.nio.file.Paths;
-import java.util.Scanner;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import model.Company;
+import model.Student;
+import notification.NotificationService;
+import service.UserService;
+import utility.Util;
 
-/** Terminal admin login and dashboard for the existing student/company tables. */
 public class AdminMenu {
-    private final Scanner input;
-    private final PlacementAnalytics analytics;
 
-    public AdminMenu() {
-        this(new Scanner(System.in), new PlacementAnalytics());
-    }
+    private final UserService userService = new UserService();
+    private final PlacementAnalytics analytics = new PlacementAnalytics();
 
-    public AdminMenu(Scanner input, PlacementAnalytics analytics) {
-        if (input == null || analytics == null) throw new IllegalArgumentException("input and analytics are required");
-        this.input = input;
-        this.analytics = analytics;
-    }
-
-    /** Standalone entry point; compile the project from its root so packages resolve. */
-    public static void main(String[] args) {
-        new AdminMenu().run();
-    }
-
-    /** Call from the application's main menu when the administrator option is selected. */
-    public void run() {
+    public void start() {
         try {
-            if (!login()) return;
-            boolean running = true;
-            while (running) {
-                printMenu();
-                int choice = readInt("Choose an option: ", 0, 7);
-                try {
-                    switch (choice) {
-                        case 1: listStudents(); break;
-                        case 2: listCompanies(); break;
-                        case 3: addCompany(); break;
-                        case 4: updateCompanyVerification(); break;
-                        case 5: deleteStudent(); break;
-                        case 6: analytics.printStatistics(); break;
-                        case 7: generateReport(); break;
-                        case 0: running = false; break;
-                        default: System.out.println("Choose a listed option.");
-                    }
-                } catch (SQLException e) {
-                    System.out.println("Database operation failed: " + e.getMessage());
-                } catch (IllegalArgumentException e) {
-                    System.out.println("Invalid input: " + e.getMessage());
-                }
-            }
+            String user = Util.readString("Admin username: ");
+            String pass = Util.readString("Admin password: ");
+            userService.loginAdmin(user, pass);
+        } catch (AppException e) {
+            System.out.println("Error: " + e.getMessage());
+            return;
         } catch (SQLException e) {
-            System.out.println("Unable to connect to the database: " + e.getMessage());
-        }
-    }
-
-    private boolean login() throws SQLException {
-        System.out.println("=== PlacePilot Admin Login ===");
-        String username = readRequired("Username: ");
-        String password = readRequired("Password: ");
-        String sql = "SELECT id FROM admin WHERE username = ? AND password = ?";
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, username);
-            statement.setString(2, password);
-            try (ResultSet result = statement.executeQuery()) {
-                if (result.next()) {
-                    System.out.println("Login successful.");
-                    return true;
-                }
-            }
-        }
-        System.out.println("Invalid username or password.");
-        return false;
-    }
-
-    private void printMenu() {
-        System.out.println("\n=== Admin Dashboard ===");
-        System.out.println("1. View students");
-        System.out.println("2. View companies");
-        System.out.println("3. Add company");
-        System.out.println("4. Verify/unverify company");
-        System.out.println("5. Delete student");
-        System.out.println("6. View placement statistics");
-        System.out.println("7. Generate placement report");
-        System.out.println("0. Exit admin dashboard");
-    }
-
-    private void listStudents() throws SQLException {
-        String sql = "SELECT id, name, email, branch, cgpa, backlogs FROM student ORDER BY id";
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet result = statement.executeQuery()) {
-            System.out.println("\nID | Name | Email | Branch | CGPA | Backlogs");
-            while (result.next()) {
-                System.out.printf("%d | %s | %s | %s | %.2f | %d%n", result.getInt("id"),
-                        result.getString("name"), result.getString("email"), result.getString("branch"),
-                        result.getDouble("cgpa"), result.getInt("backlogs"));
-            }
-        }
-    }
-
-    private void listCompanies() throws SQLException {
-        String sql = "SELECT id, name, location, verified FROM company ORDER BY id";
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet result = statement.executeQuery()) {
-            System.out.println("\nID | Name | Location | Verified");
-            while (result.next()) {
-                System.out.printf("%d | %s | %s | %s%n", result.getInt("id"), result.getString("name"),
-                        result.getString("location"), result.getBoolean("verified") ? "Yes" : "No");
-            }
-        }
-    }
-
-    private void addCompany() throws SQLException {
-        String name = readRequired("Company name: ");
-        String location = readRequired("Location: ");
-        String sql = "INSERT INTO company (name, location) VALUES (?, ?)";
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, name);
-            statement.setString(2, location);
-            statement.executeUpdate();
-            System.out.println("Company added.");
-        }
-    }
-
-    private void updateCompanyVerification() throws SQLException {
-        int id = readInt("Company ID: ", 1, Integer.MAX_VALUE);
-        String sql = "UPDATE company SET verified = CASE WHEN verified = 1 THEN 0 ELSE 1 END WHERE id = ?";
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, id);
-            if (statement.executeUpdate() == 0) System.out.println("No company found with that ID.");
-            else System.out.println("Company verification status updated.");
-        }
-    }
-
-    private void deleteStudent() throws SQLException {
-        int id = readInt("Student ID to delete: ", 1, Integer.MAX_VALUE);
-        System.out.print("Delete this student and cascade their related records? Type YES to confirm: ");
-        String confirmation = input.nextLine().trim();
-        if (!"YES".equals(confirmation)) {
-            System.out.println("Deletion cancelled.");
+            System.out.println("Database error: " + e.getMessage());
             return;
         }
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement("DELETE FROM student WHERE id = ?")) {
-            statement.setInt(1, id);
-            if (statement.executeUpdate() == 0) System.out.println("No student found with that ID.");
-            else System.out.println("Student and dependent records deleted.");
-        }
-    }
 
-    private void generateReport() {
-        String path = readRequired("Report file path: ");
-        ReportGeneratorThread report = new ReportGeneratorThread(Paths.get(path));
-        report.start();
-        System.out.println("Report generation started in a background thread.");
-    }
+        boolean logout = false;
+        while (!logout) {
+            System.out.println("\n===== ADMIN DASHBOARD =====");
+            System.out.println("1. Verify companies");
+            System.out.println("2. View all companies");
+            System.out.println("3. Placement analytics");
+            System.out.println("4. Generate placement report (background thread)");
+            System.out.println("5. Thread concepts demo");
+            System.out.println("6. Export students to CSV file");
+            System.out.println("7. Backup questions file");
+            System.out.println("8. Send announcement to all students");
+            System.out.println("0. Logout");
+            int choice = Util.readIntInRange("Choose: ", 0, 8);
 
-    private String readRequired(String prompt) {
-        while (true) {
-            System.out.print(prompt);
-            String value = input.nextLine().trim();
-            if (!value.isEmpty()) return value;
-            System.out.println("This field is required.");
-        }
-    }
-
-    private int readInt(String prompt, int min, int max) {
-        while (true) {
-            System.out.print(prompt);
-            String value = input.nextLine().trim();
             try {
-                int number = Integer.parseInt(value);
-                if (number >= min && number <= max) return number;
-            } catch (NumberFormatException ignored) { }
-            System.out.println("Enter a whole number from " + min + " to " + max + ".");
+                switch (choice) {
+                    case 1: verifyCompanies(); break;
+                    case 2: viewCompanies(); break;
+                    case 3: analytics.show(); break;
+                    case 4: generateReport(); break;
+                    case 5: new ThreadStateDemo().run(); break;
+                    case 6: exportStudents(); break;
+                    case 7: backupQuestions(); break;
+                    case 8: announce(); break;
+                    case 0: logout = true; break;
+                }
+            } catch (SQLException e) {
+                System.out.println("Database error: " + e.getMessage());
+            } catch (IOException e) {
+                System.out.println("File error: " + e.getMessage());
+            } catch (InvalidInputException e) {
+                System.out.println("Invalid input: " + e.getMessage());
+            } catch (InterruptedException e) {
+                System.out.println("Interrupted.");
+                Thread.currentThread().interrupt();
+            }
         }
+    }
+
+    private void viewCompanies() throws SQLException {
+        Util.title("Companies");
+        for (Company c : userService.getAllCompanies()) {
+            c.display();
+        }
+    }
+
+    private void verifyCompanies() throws SQLException {
+        List<Company> pending = userService.getUnverifiedCompanies();
+        if (pending.isEmpty()) {
+            System.out.println("No companies are waiting for verification.");
+            return;
+        }
+        Util.title("Waiting for verification");
+        for (Company c : pending) {
+            c.display();
+        }
+        int id = Util.readInt("Company ID to verify (0 to cancel): ");
+        if (id != 0) {
+            System.out.println(userService.verifyCompany(id) ? "Company verified!" : "Company ID not found.");
+        }
+    }
+
+    private void generateReport() throws InterruptedException {
+        ReportGeneratorThread thread = new ReportGeneratorThread("reports/placement_report.txt");
+        thread.start();
+        System.out.println("Report is being generated in the background...");
+        for (int i = 1; i <= 3; i++) {
+            System.out.println("Main thread is free and doing other work... " + i);
+            Thread.sleep(700);
+        }
+        thread.join();
+        System.out.println(thread.isSuccess() ? "Done! Open reports/placement_report.txt"
+                : "Report failed. See message above.");
+    }
+
+    private void exportStudents() throws SQLException, IOException {
+        List<Student> students = new UserDAO().findAll();
+        Collections.sort(students);
+        Util.exportList("reports/students.csv", "id,name,email,branch,cgpa,backlogs,skills", students);
+        System.out.println(students.size() + " students saved in reports/students.csv (sorted by CGPA).");
+    }
+
+    private void backupQuestions() throws IOException {
+        Util.copyFile("data/questions.csv", "reports/questions_backup.csv");
+        System.out.println("Backup created: reports/questions_backup.csv");
+    }
+
+    private void announce() {
+        String msg = Util.readString("Announcement message: ");
+        if (msg.isEmpty()) {
+            throw new InvalidInputException("Message can not be empty.");
+        }
+        NotificationService.getInstance().sendToAll("ANNOUNCEMENT: " + msg, 1);
+        System.out.println("Sent to the notification queue. Background thread will deliver it.");
     }
 }

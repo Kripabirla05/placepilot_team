@@ -64,6 +64,18 @@ public class UserDAO {
         return null;
     }
 
+    public Student findByEmailAndPassword(String email, String password) throws SQLException {
+        String sql = "SELECT * FROM student WHERE email = ? AND password = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, email);
+            ps.setString(2, password);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
     public Student findById(int id) throws SQLException {
         String sql = "SELECT * FROM student WHERE id = ?";
         try (Connection con = DBConnection.getConnection();

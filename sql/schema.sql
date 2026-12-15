@@ -47,6 +47,7 @@ CREATE TABLE job (
     required_skills VARCHAR(255) DEFAULT '',
     job_type VARCHAR(20) NOT NULL DEFAULT 'Permanent',
     probation_months INT NOT NULL DEFAULT 0,
+    eligible_branches VARCHAR(255) NOT NULL DEFAULT 'All',
     FOREIGN KEY (company_id) REFERENCES company(id) ON DELETE CASCADE
 );
 
@@ -106,5 +107,19 @@ CREATE TABLE placement (
     FOREIGN KEY (job_id) REFERENCES job(id) ON DELETE SET NULL,
     FOREIGN KEY (internship_id) REFERENCES internship(id) ON DELETE SET NULL
 );
+
+CREATE TABLE skill_weight (
+    skill VARCHAR(50) PRIMARY KEY,
+    weight INT NOT NULL DEFAULT 1
+);
+
+INSERT INTO skill_weight (skill, weight) VALUES
+    ('java', 3),
+    ('dsa', 3),
+    ('sql', 2),
+    ('python', 2),
+    ('javascript', 2),
+    ('html', 1),
+    ('css', 1);
 
 INSERT INTO admin (username, password) VALUES ('admin', 'admin123');

@@ -148,6 +148,10 @@ public class JobService {
             problems.add("Backlogs " + s.getBacklogs() + " are more than allowed " + o.getMaxBacklogs());
         }
 
+        if (o instanceof Job && !o.allowsBranch(s.getBranch())) {
+            problems.add("Branch " + s.getBranch() + " is not eligible for this job");
+        }
+
         Set<String> required = Util.toSkillSet(o.getRequiredSkills());
         if (!required.isEmpty()) {
             Set<String> mine = Util.toSkillSet(s.getSkills());

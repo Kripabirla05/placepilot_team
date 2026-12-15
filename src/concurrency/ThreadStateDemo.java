@@ -1,88 +1,90 @@
 package concurrency;
 
-import java.util.concurrent.CountDownLatch;
-
-/** Console demonstrations for common Java thread states and synchronization. */
 public class ThreadStateDemo {
-    private static final int WORKERS = 4;
-    private static final int INCREMENTS_PER_WORKER = 100000;
 
-    public static void main(String[] args) throws InterruptedException {
-        demonstrateLifecycle();
-        demonstrateRaceAndSynchronization();
+    private static int unsafeCount = 0;
+    private static int safeCount = 0;
+
+    private static void unsafeIncrement() {
+        int temp = unsafeCount;
+        Thread.yield();
+        unsafeCount = temp + 1;
+    }
+    private static synchronized void safeIncrement() { safeCount++; }
+
+    public void run() throws InterruptedException {
+        stateDemo();
+        daemonAndPriorityDemo();
+        raceDemo();
     }
 
-    private static void demonstrateLifecycle() throws InterruptedException {
-        System.out.println("=== Thread lifecycle ===");
-        CountDownLatch release = new CountDownLatch(1);
-        Thread worker = new Thread(() -> {
-            try {
-                release.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+    private void stateDemo() throws InterruptedException {
+        System.out.println("\n--- 1) Thread states ---");
+        final Object lock = new Object();
+        final Object waitLock = new Object();
+
+        Thread holder = new Thread(() -> {
+            synchronized (lock) {
+                try { Thread.sleep(1000); } catch (InterruptedException e) { }
             }
-        }, "lifecycle-worker");
+        }, "Holder");
 
-        System.out.println("Before start: " + worker.getState());
-        worker.start();
-        awaitState(worker, Thread.State.WAITING);
-        System.out.println("Waiting on CountDownLatch: " + worker.getState());
-        release.countDown();
-        worker.join();
-        System.out.println("After join: " + worker.getState());
-        System.out.println("NEW -> RUNNABLE -> WAITING -> TERMINATED (the exact RUNNABLE interval is brief).");
+        Thread blocked = new Thread(() -> {
+            synchronized (lock) { }
+        }, "Blocked");
+
+        Thread waiter = new Thread(() -> {
+            synchronized (waitLock) {
+                try { waitLock.wait(); } catch (InterruptedException e) { }
+            }
+        }, "Waiter");
+
+        System.out.println("Holder before start() : " + holder.getState());
+        holder.start();
+        Thread.sleep(150);
+        blocked.start();
+        waiter.start();
+        Thread.sleep(250);
+        System.out.println("Holder (sleeping)     : " + holder.getState());
+        System.out.println("Blocked (needs lock)  : " + blocked.getState());
+        System.out.println("Waiter (wait())       : " + waiter.getState());
+
+        synchronized (waitLock) {
+            waitLock.notify();
+        }
+        holder.join();
+        blocked.join();
+        waiter.join();
+        System.out.println("Holder after join()   : " + holder.getState());
     }
 
-    private static void awaitState(Thread thread, Thread.State expected) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + 2000;
-        while (thread.getState() != expected && thread.isAlive() && System.currentTimeMillis() < deadline) {
-            Thread.yield();
-        }
+    private void daemonAndPriorityDemo() throws InterruptedException {
+        System.out.println("\n--- 2) Daemon thread and priority ---");
+        Thread t = new Thread(() -> { }, "DemoThread");
+        t.setDaemon(true);
+        t.setPriority(Thread.MAX_PRIORITY);
+        System.out.println("Name=" + t.getName() + ", daemon=" + t.isDaemon() + ", priority=" + t.getPriority());
+        System.out.println("Main thread priority = " + Thread.currentThread().getPriority() + " (normal = 5)");
     }
 
-    private static void demonstrateRaceAndSynchronization() throws InterruptedException {
-        System.out.println("\n=== Race condition ===");
-        final int[] unsafeCounter = {0};
-        CountDownLatch unsafeStart = new CountDownLatch(1);
-        Thread[] unsafeWorkers = new Thread[WORKERS];
-        for (int i = 0; i < WORKERS; i++) {
-            unsafeWorkers[i] = new Thread(() -> {
-                awaitStart(unsafeStart);
-                for (int n = 0; n < INCREMENTS_PER_WORKER; n++) unsafeCounter[0]++;
-            }, "unsafe-counter-" + i);
-            unsafeWorkers[i].start();
-        }
-        unsafeStart.countDown();
-        for (Thread worker : unsafeWorkers) worker.join();
-        int expected = WORKERS * INCREMENTS_PER_WORKER;
-        System.out.println("Unsynchronized increments: " + unsafeCounter[0] + " (expected " + expected + ")");
-        System.out.println("Several threads update the same value without a lock, so increments can be lost.");
-
-        System.out.println("\n=== Synchronized access ===");
-        final int[] safeCounter = {0};
-        Object lock = new Object();
-        CountDownLatch safeStart = new CountDownLatch(1);
-        Thread[] safeWorkers = new Thread[WORKERS];
-        for (int i = 0; i < WORKERS; i++) {
-            safeWorkers[i] = new Thread(() -> {
-                awaitStart(safeStart);
-                for (int n = 0; n < INCREMENTS_PER_WORKER; n++) {
-                    synchronized (lock) { safeCounter[0]++; }
-                }
-            }, "safe-counter-" + i);
-            safeWorkers[i].start();
-        }
-        safeStart.countDown();
-        for (Thread worker : safeWorkers) worker.join();
-        System.out.println("Synchronized increments: " + safeCounter[0] + " (expected " + expected + ")");
-        System.out.println("The synchronized block allows one thread at a time to update the shared counter.");
-    }
-
-    private static void awaitStart(CountDownLatch start) {
-        try {
-            start.await();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+    private void raceDemo() throws InterruptedException {
+        System.out.println("\n--- 3) Race condition ---");
+        unsafeCount = 0;
+        safeCount = 0;
+        Runnable task = () -> {
+            for (int i = 0; i < 20000; i++) {
+                unsafeIncrement();
+                safeIncrement();
+            }
+        };
+        Thread a = new Thread(task, "A");
+        Thread b = new Thread(task, "B");
+        a.start();
+        b.start();
+        a.join();
+        b.join();
+        System.out.println("Expected value       : 40000");
+        System.out.println("Without synchronized : " + unsafeCount + "  (usually less: race condition)");
+        System.out.println("With synchronized    : " + safeCount);
     }
 }
