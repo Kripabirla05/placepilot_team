@@ -8,12 +8,12 @@ Pure terminal project (Core Java + JDBC + MySQL). No GUI, no website, no Maven, 
 2. Download **MySQL Connector/J** from https://dev.mysql.com/downloads/connector/j/ (Platform Independent ZIP).
    Copy the jar into `lib/` and rename it `mysql-connector-j.jar`.
 3. Copy `.env.example` to `.env` in the project root and replace `PLACEPILOT_DB_PASSWORD` with the password you set for the MySQL user `placepilot_app`. `.env` is local and Git ignores it. `DBConnection` reads it when launched from the project root, including IDE Run buttons.
-4. Create database and tables (run from the project folder, VS Code terminal):
+4. Create database and tables, then add the demo records (run from the project folder):
    ```
    mysql -u root -p < sql/schema.sql
    mysql -u root -p placepilot_db < sql/sample_data.sql
    ```
-   If `placepilot_db` already exists, run `sql/skill_matching_migration.sql` once in MySQL Workbench (it adds weighted-skill defaults without dropping existing data).
+   If `placepilot_db` already exists, run `sql/skill_matching_migration.sql` in MySQL Workbench before `sample_data.sql`. It safely adds weighted-skill defaults and the job eligibility column without dropping existing data. The demo seed is safe to run again.
 
 ## 2. Compile and run (VS Code terminal, project folder)
 
@@ -44,8 +44,10 @@ loads the driver from it. Then `DriverManager.getConnection(url, user, password)
 | Role | Login | Password |
 |---|---|---|
 | Student | aman@gmail.com (CSE 8.5) / neha@gmail.com (CSE 9.1) / karan@gmail.com (1 backlog) | pass123 |
+| Student | megha@placepilot.demo / arjun@placepilot.demo / sana@placepilot.demo / dev@placepilot.demo / kavya@placepilot.demo / nikhil@placepilot.demo / pooja@placepilot.demo | demo123 |
 | Recruiter | hr@tcs.com / hr@infosys.com / hr@wipro.com | tcs123 / infy123 / wipro123 |
 | Recruiter (unverified) | hr@startupx.com | start123 |
+| Recruiter | hr@aarohan.placepilot.demo / hr@deccan.placepilot.demo / hr@sahyadri.placepilot.demo | demo123 |
 | Admin | admin | admin123 |
 
 ## 4. Folder structure
