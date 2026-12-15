@@ -50,12 +50,11 @@ public class UserDAO {
         }
     }
 
-    public Student findByEmailAndPassword(String email, String password) throws SQLException {
-        String sql = "SELECT * FROM student WHERE email = ? AND password = ?";
+    public Student findByEmail(String email) throws SQLException {
+        String sql = "SELECT * FROM student WHERE email = ?";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, email);
-            ps.setString(2, password);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return mapRow(rs);
@@ -63,6 +62,18 @@ public class UserDAO {
             }
         }
         return null;
+    }
+
+    public Student findByEmailAndPassword(String email, String password) throws SQLException {
+        String sql = "SELECT * FROM student WHERE email = ? AND password = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, email);
+            ps.setString(2, password);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
     }
 
     public Student findById(int id) throws SQLException {
@@ -124,6 +135,15 @@ public class UserDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
+        }
+    }
+
+    public void updatePassword(int id, String hash) throws SQLException {
+        try (java.sql.Connection con = database.DBConnection.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement("UPDATE student SET password = ? WHERE id = ?")) {
+            ps.setString(1, hash);
+            ps.setInt(2, id);
+            ps.executeUpdate();
         }
     }
 }

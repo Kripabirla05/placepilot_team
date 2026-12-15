@@ -47,6 +47,7 @@ CREATE TABLE job (
     required_skills VARCHAR(255) DEFAULT '',
     job_type VARCHAR(20) NOT NULL DEFAULT 'Permanent',
     probation_months INT NOT NULL DEFAULT 0,
+    eligible_branches VARCHAR(255) NOT NULL DEFAULT 'All',
     FOREIGN KEY (company_id) REFERENCES company(id) ON DELETE CASCADE
 );
 
