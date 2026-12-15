@@ -95,8 +95,8 @@ public class StudentMenu {
                 System.out.println(" 7. Track applications       16. Job security information");
                 System.out.println(" 8. Check eligibility        17. Internship -> PPO tracking");
                 System.out.println(" 9. Skill Gap Analyzer       18. My test results");
-                System.out.println(" 0. Logout");
-                int choice = Util.readIntInRange("Choose: ", 0, 18);
+                System.out.println(" 19. Change password\n 20. Advanced job filter\n 21. Company requirements\n 22. Skill match score\n 23. Resume analyzer\n 24. My interviews\n 0. Logout");
+                int choice = Util.readIntInRange("Choose: ", 0, 24);
 
                 switch (choice) {
                     case 1:  student.display(); break;
@@ -117,6 +117,21 @@ public class StudentMenu {
                     case 16: jobSecurity(); break;
                     case 17: ppoTracking(); break;
                     case 18: testResults(); break;
+                    case 19: userService.changePassword(student, Util.readString("Old password: "),
+                            Util.readString("New password: "));
+                        System.out.println("Password changed."); break;
+                    case 20: advancedFilter(); break;
+                    case 21: jobService.showRequirements(Util.readString("Company name (Enter for all): ")); break;
+                    case 22: Job job = chooseJob();
+                        System.out.printf("Weighted skill match: %.1f%%%n",
+                                new service.SkillMatchService().percentage(student, job));
+                        System.out.println("Eligible: " + (jobService.isEligible(student, job) ? "Yes" : "No"));
+                        break;
+                    case 23: Job target = chooseJob();
+                        new service.ResumeAnalyzerService()
+                                .analyze(Util.readString("Resume .txt path: "), target);
+                        break;
+                    case 24: new InterviewService().showForStudent(student.getId()); break;
                     case 0:  logout = true; break;
                 }
                 if (!logout) {
@@ -141,12 +156,12 @@ public class StudentMenu {
         String cgpaText = Util.readString("CGPA [" + student.getCgpa() + "]: ");
         String backText = Util.readString("Backlogs [" + student.getBacklogs() + "]: ");
 
+        try {
         double cgpa = cgpaText.isEmpty() ? student.getCgpa() : Double.parseDouble(cgpaText);
         int backlogs = backText.isEmpty() ? student.getBacklogs() : Integer.parseInt(backText);
         if (branch.isEmpty()) {
             branch = student.getBranch();
         }
-        try {
             userService.updateAcademicDetails(student, branch, cgpa, backlogs);
             System.out.println("Profile updated.");
         } catch (NumberFormatException e) {
@@ -254,28 +269,6 @@ public class StudentMenu {
         jobService.printReport(student, jobService.getInternshipsForStudents());
     }
 
-    private void skillGap() throws SQLException {
-        int type = Util.readIntInRange("1 = Job, 2 = Internship: ", 1, 2);
-        if (type == 1) {
-            printJobs(jobService.getJobsForStudents());
-            Job job = jobService.getJob(Util.readInt("Job ID: "));
-            if (job == null) {
-                throw new InvalidInputException("Job not found.");
-            }
-            analytics.showSkillGap(student, job);
-        } else {
-            List<Internship> list = jobService.getInternshipsForStudents();
-            for (Internship in : list) {
-                in.display();
-            }
-            Internship in = jobService.getInternship(Util.readInt("Internship ID: "));
-            if (in == null) {
-                throw new InvalidInputException("Internship not found.");
-            }
-            analytics.showSkillGap(student, in);
-        }
-    }
-
     private void skillDemand() throws SQLException {
         List<Job> jobs = jobService.getJobsForStudents();
         List<Internship> internships = jobService.getInternshipsForStudents();
@@ -346,5 +339,50 @@ public class StudentMenu {
         for (TestResult t : list) {
             t.display();
         }
+    }
+
+    private Job chooseJob() throws SQLException {
+        jobService.getJobsForStudents().forEach(Job::display);
+        Job job = jobService.getJob(Util.readInt("Job ID: "));
+        if (job == null || !job.isCompanyVerified()) {
+            throw new InvalidInputException("Job not found.");
+        }
+        return job;
+    }
+
+    private void advancedFilter() throws SQLException {
+        System.out.println("Press Enter to skip a filter.");
+        String company = Util.readString("Company: ");
+        String role = Util.readString("Role: ");
+        String location = Util.readString("Location: ");
+        String lpa = Util.readString("Minimum package (LPA): ");
+        String cgpa = Util.readString("Show jobs with minimum CGPA up to: ");
+        String branch = Util.readString("Branch: ");
+        String skill = Util.readString("Required skill: ");
+        try {
+            java.util.List<Job> jobs = jobService.advancedFilter(company, role, location,
+                    lpa.isEmpty() ? 0 : Double.parseDouble(lpa),
+                    cgpa.isEmpty() ? 10 : Double.parseDouble(cgpa), branch, skill);
+            if (jobs.isEmpty()) {
+                System.out.println("No matching jobs.");
+            }
+            jobs.forEach(Job::display);
+        } catch (NumberFormatException e) {
+            throw new InvalidInputException("Package and CGPA must be numbers.");
+        }
+    }
+
+    private void skillGap() throws SQLException {
+        model.Opportunity opening;
+        if (Util.readIntInRange("1 = Job, 2 = Internship: ", 1, 2) == 1) {
+            opening = chooseJob();
+        } else {
+            jobService.getInternshipsForStudents().forEach(model.Internship::display);
+            opening = jobService.getInternship(Util.readInt("Internship ID: "));
+        }
+        if (opening == null) {
+            throw new InvalidInputException("Internship not found.");
+        }
+        new service.SkillMatchService().showGap(student, opening);
     }
 }
