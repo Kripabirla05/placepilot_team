@@ -107,4 +107,18 @@ CREATE TABLE placement (
     FOREIGN KEY (internship_id) REFERENCES internship(id) ON DELETE SET NULL
 );
 
+CREATE TABLE skill_weight (
+    skill VARCHAR(50) PRIMARY KEY,
+    weight INT NOT NULL DEFAULT 1
+);
+
+INSERT INTO skill_weight (skill, weight) VALUES
+    ('java', 3),
+    ('dsa', 3),
+    ('sql', 2),
+    ('python', 2),
+    ('javascript', 2),
+    ('html', 1),
+    ('css', 1);
+
 INSERT INTO admin (username, password) VALUES ('admin', 'admin123');

@@ -1,2 +1,2 @@
 #!/bin/sh
-java -cp "out:lib/mysql-connector-j.jar" main.Main
+java -cp "out:lib/*" main.Main
