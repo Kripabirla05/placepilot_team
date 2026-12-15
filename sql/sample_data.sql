@@ -29,7 +29,8 @@ INSERT INTO company (name, location, verified) VALUES
 ('StartupX', 'Jaipur, Rajasthan', 0),
 ('Aarohan Digital', 'Hyderabad, Telangana', 1),
 ('Deccan Robotics', 'Chennai, Tamil Nadu', 1),
-('Sahyadri Analytics', 'Pune, Maharashtra', 1)
+('Sahyadri Analytics', 'Pune, Maharashtra', 1),
+('Pragati Mobility Labs', 'Gurugram, Haryana', 0)
 ON DUPLICATE KEY UPDATE location = VALUES(location), verified = VALUES(verified);
 
 INSERT INTO recruiter (name, email, password, company_id)
@@ -52,6 +53,9 @@ SELECT 'Deccan Demo Recruiter', 'hr@deccan.placepilot.demo', 'demo123', c.id FRO
 ON DUPLICATE KEY UPDATE name = VALUES(name), password = VALUES(password), company_id = VALUES(company_id);
 INSERT INTO recruiter (name, email, password, company_id)
 SELECT 'Sahyadri Demo Recruiter', 'hr@sahyadri.placepilot.demo', 'demo123', c.id FROM company c WHERE c.name = 'Sahyadri Analytics'
+ON DUPLICATE KEY UPDATE name = VALUES(name), password = VALUES(password), company_id = VALUES(company_id);
+INSERT INTO recruiter (name, email, password, company_id)
+SELECT 'Pragati Demo Recruiter', 'hr@pragati.placepilot.demo', 'demo123', c.id FROM company c WHERE c.name = 'Pragati Mobility Labs'
 ON DUPLICATE KEY UPDATE name = VALUES(name), password = VALUES(password), company_id = VALUES(company_id);
 
 -- Jobs use India-focused locations and Indian branch names.

@@ -48,6 +48,7 @@ loads the driver from it. Then `DriverManager.getConnection(url, user, password)
 | Recruiter | hr@tcs.com / hr@infosys.com / hr@wipro.com | tcs123 / infy123 / wipro123 |
 | Recruiter (unverified) | hr@startupx.com | start123 |
 | Recruiter | hr@aarohan.placepilot.demo / hr@deccan.placepilot.demo / hr@sahyadri.placepilot.demo | demo123 |
+| Recruiter (unverified) | hr@pragati.placepilot.demo | demo123 |
 | Admin | admin | admin123 |
 
 ## 4. Folder structure
