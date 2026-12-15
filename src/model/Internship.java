@@ -1,6 +1,5 @@
 package model;
 
-/** Maps to the internship table. */
 public class Internship extends Opportunity {
     private double minCgpa;
     private String requiredSkills;
@@ -38,5 +37,31 @@ public class Internship extends Opportunity {
     public void setDurationMonths(int durationMonths) {
         if (durationMonths <= 0) throw new IllegalArgumentException("durationMonths must be positive");
         this.durationMonths = durationMonths;
+    }
+
+    public Internship(int id, int companyId, String companyName, String role, String requiredSkills,
+                      double minCgpa, boolean paid, double stipend, int durationMonths) {
+        this(id, companyId, role, minCgpa, requiredSkills, paid, stipend, durationMonths);
+        setCompanyName(companyName);
+    }
+
+    @Override
+    public String getType() { return "Internship"; }
+
+    @Override
+    public int getMaxBacklogs() { return 2; }
+
+    @Override
+    public void display() {
+        String pay = isPaid() ? "Paid Rs." + (int) getStipend() + "/month" : "Unpaid";
+        System.out.printf("[%d] %s - %s | %s | %d months | Min CGPA %.1f | Skills: %s%n", getId(),
+                getCompanyName(), getRole(), pay, getDurationMonths(), getMinCgpa(), getRequiredSkills());
+    }
+
+    // Preserve the Phase 3 representation for code that writes internships as text.
+    @Override
+    public String toString() {
+        return getId() + "," + getCompanyName() + "," + getRole() + ","
+                + (isPaid() ? "Paid" : "Unpaid") + "," + getStipend() + "," + getDurationMonths();
     }
 }

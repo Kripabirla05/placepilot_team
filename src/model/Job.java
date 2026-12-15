@@ -1,7 +1,6 @@
 package model;
 
-/** Maps to the job table. Monetary packages are stored in LPA. */
-public class Job extends Opportunity {
+public class Job extends Opportunity implements Comparable<Job> {
     private String location;
     private double lpa;
     private double minCgpa;
@@ -46,5 +45,37 @@ public class Job extends Opportunity {
     private static String required(String value, String field) {
         if (value == null || value.trim().isEmpty()) throw new IllegalArgumentException(field + " is required");
         return value.trim();
+    }
+
+    public Job(int id, int companyId, String companyName, String role, String requiredSkills,
+               double minCgpa, String location, double lpa, String jobType, int probationMonths) {
+        this(id, companyId, role, location, lpa, minCgpa, requiredSkills, jobType, probationMonths);
+        setCompanyName(companyName);
+    }
+
+    @Override
+    public String getType() { return "Job"; }
+
+    @Override
+    public int getMaxBacklogs() { return 0; }
+
+    @Override
+    public void display() {
+        System.out.printf("[%d] %s - %s | %s | %.1f LPA | Min CGPA %.1f | Skills: %s%n", getId(),
+                getCompanyName(), getRole(), getLocation(), getLpa(), getMinCgpa(), getRequiredSkills());
+    }
+
+    // Keep Phase 3 sorting behavior: higher LPA jobs come first.
+    @Override
+    public int compareTo(Job other) {
+        return Double.compare(other.getLpa(), getLpa());
+    }
+
+    // Keep the CSV-style text format used by earlier project code.
+    @Override
+    public String toString() {
+        String skills = getRequiredSkills() == null ? "" : getRequiredSkills().replace(",", ";");
+        return getId() + "," + getCompanyName() + "," + getRole() + "," + getLocation() + ","
+                + getLpa() + "," + getMinCgpa() + "," + skills + "," + getJobType();
     }
 }
