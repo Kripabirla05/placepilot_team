@@ -13,7 +13,7 @@ import model.Job;
 public class OpportunityDAO {
 
     private static final String BASE_JOB =
-            "SELECT j.id, j.company_id, c.name AS company_name, c.verified, j.role, j.location, "
+            "SELECT j.id, j.company_id, c.name AS company_name, c.verified, j.role, j.location, j.eligible_branches, "
           + "j.lpa, j.min_cgpa, j.required_skills, j.job_type, j.probation_months "
           + "FROM job j JOIN company c ON j.company_id = c.id ";
 
@@ -22,13 +22,14 @@ public class OpportunityDAO {
                 rs.getString("role"), rs.getString("required_skills"), rs.getDouble("min_cgpa"),
                 rs.getString("location"), rs.getDouble("lpa"), rs.getString("job_type"),
                 rs.getInt("probation_months"));
+        job.setEligibleBranches(rs.getString("eligible_branches"));
         job.setCompanyVerified(rs.getInt("verified") == 1);
         return job;
     }
 
     public void insertJob(Job j) throws SQLException {
         String sql = "INSERT INTO job (company_id, role, location, lpa, min_cgpa, required_skills, "
-                + "job_type, probation_months) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                + "job_type, probation_months, eligible_branches) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, j.getCompanyId());
@@ -39,6 +40,7 @@ public class OpportunityDAO {
             ps.setString(6, j.getRequiredSkills());
             ps.setString(7, j.getJobType());
             ps.setInt(8, j.getProbationMonths());
+            ps.setString(9, j.getEligibleBranches());
             ps.executeUpdate();
         }
     }
@@ -76,7 +78,8 @@ public class OpportunityDAO {
     }
 
     public int updateJob(Job j) throws SQLException {
-        String sql = "UPDATE job SET role = ?, location = ?, lpa = ?, min_cgpa = ?, required_skills = ? WHERE id = ?";
+        String sql = "UPDATE job SET role = ?, location = ?, lpa = ?, min_cgpa = ?, required_skills = ?, "
+                + "eligible_branches = ? WHERE id = ?";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, j.getRole());
@@ -84,7 +87,8 @@ public class OpportunityDAO {
             ps.setDouble(3, j.getLpa());
             ps.setDouble(4, j.getMinCgpa());
             ps.setString(5, j.getRequiredSkills());
-            ps.setInt(6, j.getId());
+            ps.setString(6, j.getEligibleBranches());
+            ps.setInt(7, j.getId());
             return ps.executeUpdate();
         }
     }
@@ -168,5 +172,28 @@ public class OpportunityDAO {
             ps.setInt(2, companyId);
             return ps.executeUpdate();
         }
+    }
+
+    public boolean updateBranches(int jobId, int companyId, String branches) throws SQLException {
+        String sql = "UPDATE job SET eligible_branches = ? WHERE id = ? AND company_id = ?";
+        try (java.sql.Connection con = database.DBConnection.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, branches);
+            ps.setInt(2, jobId);
+            ps.setInt(3, companyId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public java.util.Map<String, Integer> skillWeights() throws SQLException {
+        java.util.Map<String, Integer> weights = new java.util.HashMap<>();
+        try (java.sql.Connection con = database.DBConnection.getConnection();
+             java.sql.PreparedStatement ps = con.prepareStatement("SELECT skill, weight FROM skill_weight");
+             java.sql.ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                weights.put(rs.getString("skill").toLowerCase(), rs.getInt("weight"));
+            }
+        }
+        return weights;
     }
 }
